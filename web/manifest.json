@@ -1,11 +1,11 @@
 {
-    "name": "calculator",
-    "short_name": "calculator",
+    "name": "CalcLite",
+    "short_name": "CalcLite",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F172A",
+    "theme_color": "#0D9488",
+    "description": "CalcLite: A simple, fast, and elegant calculator for modern workflows.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

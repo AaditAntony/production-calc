@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:math_expressions/math_expressions.dart';
 
@@ -10,9 +11,17 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
+      title: 'CalcLite',
       debugShowCheckedModeBanner: false,
-      home: CalculatorPage(),
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        primaryColor: const Color(0xFF0D9488), // Clinical Teal
+        scaffoldBackgroundColor: const Color(0xFF0F172A), // Slate 900
+        fontFamily: 'Inter',
+        useMaterial3: true,
+      ),
+      home: const CalculatorPage(),
     );
   }
 }
@@ -39,94 +48,209 @@ class _CalculatorPageState extends State<CalculatorPage> {
 
           String finalInput = input.replaceAll('×', '*').replaceAll('÷', '/');
 
-          Parser p = Parser();
+          GrammarParser p = GrammarParser();
           Expression exp = p.parse(finalInput);
           ContextModel cm = ContextModel();
           double eval = exp.evaluate(EvaluationType.REAL, cm);
 
-          result = eval.toString();
+          // Format result
+          if (eval == eval.toInt()) {
+            result = eval.toInt().toString();
+          } else {
+            result = eval.toStringAsFixed(4).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+          }
         } catch (e) {
           result = 'Error';
         }
       } else {
-        input += value;
+        // Prevent multiple operators in a row
+        if (input.isNotEmpty && _isOperator(value) && _isOperator(input[input.length - 1])) {
+          input = input.substring(0, input.length - 1) + value;
+        } else {
+          input += value;
+        }
       }
     });
   }
 
-  Widget buildButton(String text, {Color? color}) {
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.all(6),
-        child: ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            padding: const EdgeInsets.all(20),
-            backgroundColor: color ?? Colors.blue,
+  bool _isOperator(String char) {
+    return ['+', '-', '×', '÷'].contains(char);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF0F172A),
+              Color(0xFF1E293B),
+            ],
           ),
-          onPressed: () => onButtonPressed(text),
-          child: Text(
-            text,
-            style: const TextStyle(fontSize: 20, color: Colors.white),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Header
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Text(
+                  'CALCLITE',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 4,
+                    color: Colors.white.withValues(alpha: 0.5),
+                  ),
+                ),
+              ),
+
+              // Display Section with Glassmorphism
+              Expanded(
+                flex: 2,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(30),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(30),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.1),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              reverse: true,
+                              child: Text(
+                                input,
+                                style: TextStyle(
+                                  fontSize: 28,
+                                  color: Colors.white.withValues(alpha: 0.6),
+                                  fontWeight: FontWeight.w300,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              reverse: true,
+                              child: Text(
+                                result,
+                                style: const TextStyle(
+                                  fontSize: 64,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: -1,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              // Buttons Section
+              Expanded(
+                flex: 3,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  child: Column(
+                    children: [
+                      _buildButtonRow(['C', '÷', '×', '-']),
+                      _buildButtonRow(['7', '8', '9', '+']),
+                      _buildButtonRow(['4', '5', '6', '.']),
+                      _buildButtonRow(['1', '2', '3', '=']),
+                      _buildButtonRow(['0']),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget buildRow(List<String> buttons) {
-    return Row(
-      children: buttons.map((e) {
-        if (e == 'C') {
-          return buildButton(e, color: Colors.red);
-        } else if (e == '=') {
-          return buildButton(e, color: Colors.green);
-        } else {
-          return buildButton(e);
-        }
-      }).toList(),
+  Widget _buildButtonRow(List<String> buttons) {
+    return Expanded(
+      child: Row(
+        children: buttons.map((e) => _buildButton(e)).toList(),
+      ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text("Calculator"), centerTitle: true),
-      body: Column(
-        children: [
-          // Display Section
-          Expanded(
+  Widget _buildButton(String text) {
+    bool isOperator = _isOperator(text) || text == 'C' || text == '=';
+    bool isSpecial = text == '=' || text == 'C';
+    
+    Color btnColor;
+    if (text == '=') {
+      btnColor = const Color(0xFF0D9488); // Clinical Teal
+    } else if (text == 'C') {
+      btnColor = Colors.redAccent.withValues(alpha: 0.8);
+    } else if (isOperator) {
+      btnColor = Colors.white.withValues(alpha: 0.1);
+    } else {
+      btnColor = Colors.white.withValues(alpha: 0.05);
+    }
+
+    return Expanded(
+      flex: text == '0' ? 1 : 1, // Simple layout for now
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => onButtonPressed(text),
+            borderRadius: BorderRadius.circular(20),
             child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              alignment: Alignment.bottomRight,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    input,
-                    style: const TextStyle(fontSize: 24, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    result,
-                    style: const TextStyle(
-                      fontSize: 40,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: btnColor,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.05),
+                  width: 1,
+                ),
+                boxShadow: text == '=' 
+                  ? [
+                      BoxShadow(
+                        color: const Color(0xFF0D9488).withValues(alpha: 0.3),
+                        blurRadius: 15,
+                        offset: const Offset(0, 5),
+                      )
+                    ]
+                  : null,
+              ),
+              child: Text(
+                text,
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: isSpecial ? FontWeight.bold : FontWeight.w500,
+                  color: isSpecial || isOperator ? Colors.white : Colors.white.withValues(alpha: 0.8),
+                ),
               ),
             ),
           ),
-
-          // Buttons
-          buildRow(['7', '8', '9', '÷']),
-          buildRow(['4', '5', '6', '×']),
-          buildRow(['1', '2', '3', '-']),
-          buildRow(['0', '.', 'C', '+']),
-          buildRow(['=']),
-        ],
+        ),
       ),
     );
   }
